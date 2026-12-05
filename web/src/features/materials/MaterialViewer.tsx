@@ -9,12 +9,14 @@ import {
   FileType2,
   Globe,
   Image as ImageIcon,
+  Layers,
   Link2,
   Music,
   Video,
   X,
 } from 'lucide-react';
 import type { Material, MaterialKind } from '../../db/db';
+import type { BuiltinMaterial } from '../../services/builtinMaterials';
 import { loadPdf } from '../../ingest/pdf';
 import { loadDocx } from '../../ingest/extractText';
 import { downloadMaterial, MATERIAL_KIND_LABELS } from '../../services/materials';
@@ -88,6 +90,58 @@ export function MaterialViewer({ material, onClose }: { material: Material | nul
       <div className="min-h-0 flex-1 overflow-auto">
         <MaterialBody material={material} />
       </div>
+    </motion.div>,
+    document.body,
+  );
+}
+
+/**
+ * Full-screen viewer for a study tool bundled with the app. The page is our own,
+ * served from the same origin, so it may keep its progress in localStorage.
+ */
+export function BuiltinViewer({ item, onClose }: { item: BuiltinMaterial | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!item) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [item, onClose]);
+
+  if (!item) return null;
+  return createPortal(
+    <motion.div
+      className="fixed inset-0 z-[55] flex flex-col bg-slate-100 dark:bg-slate-950"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      role="dialog"
+      aria-modal
+      aria-label={item.title}
+    >
+      <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] dark:border-slate-800 dark:bg-slate-900">
+        <button
+          onClick={onClose}
+          aria-label="סגירה"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <X className="h-6 w-6" />
+        </button>
+        <Layers className="h-5 w-5 shrink-0 text-indigo-500" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-semibold" dir="auto">{item.title}</h2>
+          <p className="truncate text-xs text-slate-500">כלי לימוד מובנה</p>
+        </div>
+      </header>
+      <iframe
+        title={item.title}
+        src={item.src}
+        sandbox="allow-scripts allow-same-origin"
+        className="min-h-0 w-full flex-1 border-0 bg-white"
+      />
     </motion.div>,
     document.body,
   );

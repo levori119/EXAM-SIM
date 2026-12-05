@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDown, ArrowUp, Download, Eye, FilePlus2, Library, Link2, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Eye, FilePlus2, Layers, Library, Link2, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { db, type Material } from '../../db/db';
 import { useAuth } from '../../auth/AuthContext';
 import { useCourse } from '../../courses/CourseContext';
@@ -22,13 +22,15 @@ import { ConfirmDialog, Modal } from '../../components/Modal';
 import { EmptyState, PageHeader } from '../../components/PageHeader';
 import { IconButton } from '../../components/IconButton';
 import { Button, ErrorText, TextAreaField, TextField } from '../../components/fields';
-import { MATERIAL_ICONS, MaterialViewer } from './MaterialViewer';
+import { BuiltinViewer, MATERIAL_ICONS, MaterialViewer } from './MaterialViewer';
+import { BUILTIN_MATERIALS, type BuiltinMaterial } from '../../services/builtinMaterials';
 
 /** Study materials of the current course. `editable` = admin management; otherwise a read-only library. */
 export function MaterialsPage({ editable }: { editable: boolean }) {
   const { courseId, course } = useCourse();
   const materials = useLiveQuery(() => db.materials.where('courseId').equals(courseId ?? '').sortBy('order'), [courseId]);
   const [viewing, setViewing] = useState<Material | null>(null);
+  const [builtin, setBuiltin] = useState<BuiltinMaterial | null>(null);
   const [pending, setPending] = useState<File[] | null>(null);
   const [editing, setEditing] = useState<Material | null>(null);
   const [addingLink, setAddingLink] = useState(false);
@@ -87,8 +89,33 @@ export function MaterialsPage({ editable }: { editable: boolean }) {
         }
       />
 
+      <section className="mb-6" aria-label="כלי לימוד מובנים">
+        <h3 className="mb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">כלי לימוד מובנים</h3>
+        <ul className="space-y-2">
+          {BUILTIN_MATERIALS.map((b) => (
+            <li key={b.id} className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:p-3 dark:border-slate-800 dark:bg-slate-900">
+              <button onClick={() => setBuiltin(b)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-start">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+                  <Layers className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold" dir="auto">{b.title}</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400" dir="auto">{b.description}</span>
+                </span>
+              </button>
+              <IconButton label="פתיחה" onClick={() => setBuiltin(b)}>
+                <Eye className="h-5 w-5" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {(materials?.length ?? 0) > 0 && (
+        <h3 className="mb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">חומרי הקורס</h3>
+      )}
       {materials?.length === 0 ? (
-        <EmptyState icon={<Library className="h-10 w-10" />} title="אין עדיין חומרי לימוד">
+        !editable ? null : <EmptyState icon={<Library className="h-10 w-10" />} title="אין עדיין חומרי לימוד">
           {editable ? 'גררו לכאן קבצים, או לחצו "העלאת קבצים". אפשר לתת לכל קובץ שם משלו.' : 'חומרי הלימוד של הקורס יופיעו כאן.'}
         </EmptyState>
       ) : (
@@ -137,6 +164,7 @@ export function MaterialsPage({ editable }: { editable: boolean }) {
       )}
 
       <MaterialViewer material={viewing} onClose={() => setViewing(null)} />
+      <BuiltinViewer item={builtin} onClose={() => setBuiltin(null)} />
       {editable && (
         <>
           <UploadDialog files={pending} onClose={() => setPending(null)} />
